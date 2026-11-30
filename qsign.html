@@ -165,7 +165,7 @@ function readIt() {
   window.scrollTo(0, 0);
   var a = $('app'), cu = ME.role === 'cu' || ME.role === 'wc', tx = cu ? INFO.cu : INFO.w, wn = ME.role === 'wl' || ME.role === 'wc'; a.innerHTML = '';
   var h = el('h2', cu ? ME.zh : (ME.en || ME.zh)); h.appendChild(el('small', wn ? L.warn + ' · ' + L.nth[(+ME.fq || 1) - 1] : L.read)); a.appendChild(h);
-  var dl = el('dl', null, { class: 'txt' }), W = INFO.warn || { zh: [], tl: [], other: '' };
+  var dl = el('dl', null, { class: 'txt' }), W = ME.wv || INFO.warn || { zh: [], tl: [], other: '' };   // 11/30 起每位各自的違規在 ME.wv
   /* 警告單：違反哪幾項（移工看 IEI 的譯文、中文附在下面）＋三次遣返；訪談：處理經過／結果 */
   (wn ? [[L.vio, (cu ? W.zh : W.tl).join('\n') + (W.other ? '\n' + W.other : ''), cu ? '' : W.zh.join('、')], [L.warn, L.three, '']]
       : [[L.proc, cu ? tx.p : tx.pt, cu ? '' : tx.p], [L.res, cu ? tx.a : tx.at, cu ? '' : tx.a]]).forEach(function (r) {
