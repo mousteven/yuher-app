@@ -591,7 +591,7 @@ function el(tag, txt, attrs) { var e = document.createElement(tag); if (txt != n
 /* 表單測速（10/22 他要「先量」）：開頁 → LINE 登入好 → prep 回來 →（行程卡）對好客戶 → 可以填。每次打開送一列到「表單測速」 */
 var FT = {};
 /* 手機先畫用的（說明在下面「手機先畫」那段）；放這裡是因為空白表先畫時就會用到 */
-var FXK = ['sh', 'items', 'lfa', 'cats', 'ph', 'proc', 'ans', 'warn', 'warnL'], FX = null, DR = {}, PRE = {}, PF = '', PFD = '', PFC = '', PEND = false, TI = {};
+var FXK = ['sh', 'items', 'lfa', 'cats', 'ph', 'proc', 'ans', 'warn', 'warnL', 'warnO'], FX = null, DR = {}, PRE = {}, PF = '', PFD = '', PFC = '', PEND = false, TI = {};
 try { FX = JSON.parse(localStorage.getItem('xh.fx') || 'null'); DR = JSON.parse(localStorage.getItem('xh.dr') || '{}') || {}; PRE = JSON.parse(localStorage.getItem('xh.pre') || '{}') || {}; } catch (e) {}
 var LIFFOK = null;   // 手機先畫時 LINE 還沒登入：那時候叫的 api 先排隊，登入好才送
 function ftDone(k) { if (!FT || FT.sent) return; FT.sent = 1; FT.k = FT.k || k; FT.ready = Math.round(performance.now()); api({ api: 'perf', p: FT }).catch(function () {}); }
@@ -1071,12 +1071,13 @@ function useTrip(t) {
   }).catch(function (e) { load(''); say(e.message); });
 }
 /* ---------- 警告單（他 10/14：服務項目有「警告」→ 同一頁長出 IEI 警告單；IEI 一張只能一位移工，勾幾位開幾張） ----------
-   WN.la 開給誰、fq 第幾次（'1'～'3'）、hand 他自己點過第幾次（不再自動改）、n IEI 已經有幾張（null＝查詢中）、seen 出現過的移工（第一次出現預設要開）、it 違規項目 1～8 */
+   WN.la 開給誰、fq 第幾次（'1'～'3'）、hand 他自己點過第幾次（不再自動改）、n IEI 已經有幾張（null＝查詢中）、seen 出現過的移工（第一次出現預設要開）、it 違規項目＝IEI 的 LWA01（11/30 起 1～8、10～13） */
 var WN = { la: {}, fq: {}, hand: {}, n: {}, seen: {}, it: [] };
 function wnOn() { return !!META && $('labor').dataset.v !== '2' && S.items.indexOf(META.items.indexOf('警告') + 1) !== -1; }
 function wnWk() { return wnOn() ? picked().filter(function (w) { return WN.la[w.la00]; }) : []; }
 function wnFq(la) { return WN.fq[la] || '1'; }
-function wnText(n, nat) { return META.warn[n - 1][nat ? META.warnL[nat] || 1 : 0]; }   // nat 空白＝中文
+function wnRow(n) { return (META.warn || []).filter(function (x) { return x[0] === +n; })[0]; }   // n＝IEI 的 LWA01（1～8、10～13）
+function wnText(n, nat) { var r = wnRow(n); return r ? r[nat ? META.warnL[nat] || 2 : 1] : ''; }   // nat 空白＝中文
 function drawWarn() {
   var on = wnOn(); $('wnF').hidden = !on;
   if (!on) return;
@@ -1102,14 +1103,15 @@ function drawWarn() {
     box.appendChild(row);
   });
   ib.innerHTML = '';
-  META.warn.forEach(function (x, i) {   // 中文＋移工的語言（IEI 自己的譯文；沒有泰文，泰國看英文）
-    var no = i + 1, lab = el('label'), c = el('input', null, { type: 'checkbox' }), t = el('span', no + '. ' + x[0]);
+  META.warn.forEach(function (x, i) {   // 中文＋移工的語言（IEI 自己的譯文，11/30 起有泰文）；畫面編號＝順序，存的是 LWA01
+    if (typeof x[0] !== 'number') return;   // 手機裡還是 11/30 前的舊清單：等伺服器給新的
+    var no = x[0], lab = el('label'), c = el('input', null, { type: 'checkbox' }), t = el('span', (i + 1) + '. ' + x[1]);
     if (S.nat) t.appendChild(el('small', wnText(no, S.nat)));
     c.checked = WN.it.indexOf(no) !== -1;
-    c.onchange = function () { var k = WN.it.indexOf(no); if (c.checked && k === -1) WN.it.push(no); if (!c.checked && k !== -1) WN.it.splice(k, 1); $('wnOF').hidden = WN.it.indexOf(8) === -1; check(); };
+    c.onchange = function () { var k = WN.it.indexOf(no); if (c.checked && k === -1) WN.it.push(no); if (!c.checked && k !== -1) WN.it.splice(k, 1); $('wnOF').hidden = WN.it.indexOf(META.warnO) === -1; check(); };
     lab.appendChild(c); lab.appendChild(t); ib.appendChild(lab);
   });
-  $('wnOF').hidden = WN.it.indexOf(8) === -1;
+  $('wnOF').hidden = WN.it.indexOf(META.warnO) === -1;
   if (ask.length && S.cuName) api({ api: 'warnN', cu: S.cuName, cu00: S.cu00, ws: ask.map(function (w) { return { la00: w.la00, zh: w.zh }; }) }).then(function (j) {
     for (var k in j.n) { WN.n[k] = j.n[k]; if (!WN.hand[k]) WN.fq[k] = String(Math.min(3, j.n[k] + 1)); }   // 已經有 1 張 → 先選第二次
   }, function () { ask.forEach(function (w) { WN.n[w.la00] = '?'; }); }).then(drawWarn);
@@ -1126,7 +1128,7 @@ function draft() {
     la00: l === '2' ? [] : p.map(function (w) { return w.la00; }), names: l === '2' ? [] : p.map(function (w) { return w.zh || w.en; }),
     wk: l === '2' ? [] : p.map(function (w) { return { la00: w.la00, en: w.en, zh: w.zh }; }),
     wl: S.workers.map(function (w) { return { la00: w.la00, en: w.en, zh: w.zh, nat: w.nat, la21: w.la21, gone: w.gone }; }),   // 這家整份移工名單：打開草稿不用等 IEI
-    warn: wnOn() ? { la: wnWk().map(function (w) { return w.la00; }), fq: wnWk().reduce(function (o, w) { o[w.la00] = wnFq(w.la00); return o; }, {}),
+    warn: wnOn() ? { v: 2, la: wnWk().map(function (w) { return w.la00; }), fq: wnWk().reduce(function (o, w) { o[w.la00] = wnFq(w.la00); return o; }, {}),
                      it: WN.it.slice().sort(function (a, b) { return a - b; }), other: $('wnO').value.trim() } : null };
 }
 /* 簽名或開 QR 之前先存一份（QR 網址要有草稿編號）；內容沒變就不重存 */
@@ -1149,7 +1151,7 @@ function fill(d) {
   S.pk = d.pk || { d: {}, r: {} }; S.sl = d.sl || {};   // 舊草稿沒有 pk：整段當成自己打的（跟以前一樣機器翻）
   $('p').value = (d.pk ? d.px : d.cuP) || ''; $('a').value = (d.pk ? d.ax : d.cuA) || ''; $('after').value = d.after || '';
   S.picks = {}; (d.la00 || []).forEach(function (x) { S.picks[x] = 1; WN.seen[x] = 1; });
-  if (d.warn) { WN.la = {}; d.warn.la.forEach(function (x) { WN.la[x] = 1; }); WN.fq = d.warn.fq || {}; WN.hand = Object.assign({}, WN.fq); WN.it = d.warn.it || []; $('wnO').value = d.warn.other || ''; }
+  if (d.warn) { WN.la = {}; d.warn.la.forEach(function (x) { WN.la[x] = 1; }); WN.fq = d.warn.fq || {}; WN.hand = Object.assign({}, WN.fq); WN.it = d.warn.v === 2 ? d.warn.it || [] : []; $('wnO').value = d.warn.other || ''; }   // warn.v≠2＝11/30 前的舊代碼，要重勾
   var hit = d.sub && findSub(d.cat, d.sub);
   if (hit) { S.cat = hit[0]; S.sub = hit[1]; S.auto = META.lfa[d.sub] || 0; }
   cats(); items(); sides();
@@ -1478,7 +1480,7 @@ function warnBox(p, L) {
   $('bread').hidden = mine(p.k);
   if ($('bread').hidden) return;
   var nat = p.L && L !== TL['中'] ? p.wn.nat : '', Z = TL['中'], f = +wnFq(p.wn.la00) - 1, other = $('wnO').value.trim(), it = WN.it.slice().sort(function (a, b) { return a - b; });
-  function list(n) { return it.map(function (i) { return '• ' + wnText(i, n) + (i === 8 && other ? '：' + other : ''); }).join('\n'); }
+  function list(n) { return it.map(function (i) { return '• ' + wnText(i, n) + (i === META.warnO && other ? '：' + other : ''); }).join('\n'); }
   rows([[lab2(L, 'warn'), L.nth[f], nat ? Z.nth[f] : ''], [lab2(L, 'vio'), list(nat), nat ? list('') : ''], ['⚠', L.three, nat ? Z.three : '']]);
 }
 function next() { if (++BI < BQ.length) page(); else closeBoard(); }
